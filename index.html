@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Courtboard | First Draft</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><div class="container header-row"><a href="index.html" class="brand">Courtboard</a><span>Pickleball league manager · First draft</span></div></header>
+  <main class="container">
+    <div class="intro"><h1>League dashboard</h1><p>Create a doubles league, organize your teams, and keep track of results.</p></div>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <div class="layout">
+      <aside>
+        <section class="panel"><h2>Your leagues</h2><div id="league-list"></div><button id="load-demo" class="secondary">Add sample league</button></section>
+        <section class="panel"><h2>Create a league</h2>
+          <form id="league-form">
+            <label>League name<input name="name" required maxlength="80" placeholder="Tuesday Night Doubles"></label>
+            <label>Location<input name="location" maxlength="100" placeholder="Community courts"></label>
+            <label>Skill level<select name="level"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select></label>
+            <label>Division<select name="division"><option>Mixed doubles</option><option>Men's doubles</option><option>Women's doubles</option></select></label>
+            <label>Start date<input name="date" type="date" required></label>
+            <button>Create league</button>
+          </form>
+        </section>
+      </aside>
+      <div id="workspace"><section class="panel"><h2>No league selected</h2><p>Create a league or add the sample league to try the prototype.</p></section></div>
+    </div>
+    <section class="draft-note"><h2>Still to work out</h2><p>This prototype uses one court and one game against each opponent. Weekly timing, multiple courts, player access, and playoffs are planned for a later version.</p><p>Data is saved in this browser only. There are no accounts or shared results yet.</p></section>
+  </main>
+  <footer class="container">Courtboard · Initial prototype</footer>
+</body>
+</html>
