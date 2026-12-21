@@ -1,33 +1,30 @@
-# Courtboard: First Draft
+# Courtboard: Colin Bowers
 
-A simplified working prototype for a fixed-partner pickleball doubles league manager.
+A separate, deliberately simple pickleball league prototype. The full Courtboard app is unchanged.
 
-## Open the app
+## Hosted organizer account
 
-Unzip the folder, then open `index.html` in a browser. Keep `app.js` and `style.css` in the same folder. No installation or login is required.
+The `admin-login` branch adds a Django server with a password-protected administrator workspace and shared PostgreSQL storage. Credentials are configured through Render environment variables; passwords are verified using Django password hashing. No password or database credential belongs in this repository.
 
-Click **Add sample league** to try a four-team league, or create a league and add your own teams.
+Deploy the `render.yaml` Blueprint as a **Web Service**, named `courtboard-colin-bowers`, on Render's free plan. The existing static service cannot run this backend, and changing its display name does not change its original public subdomain.
 
-If your browser restricts storage for local files, run `python3 -m http.server 8001` from this folder and open http://localhost:8001. Data stays in the browser and address where it was entered.
+Set `DATABASE_URL` to the existing Supabase PostgreSQL pooler URL. Strip any `supa`, `workaround`, or `pgbouncer` query parameters before supplying it to psycopg. Set `ADMIN_PASSWORD_HASH` to the output of Django's `make_password` for a newly chosen submission password. `ADMIN_USERNAME` defaults to `colin`; Render generates a separate `SECRET_KEY` automatically. Keep it stable to preserve sessions.
 
-## Implemented
+The start command creates only `courtboard_draft_workspace` and `courtboard_draft_login_limit`. Both tables have row-level security enabled without public API policies. It inserts a synthetic sample league only when the workspace does not already exist. It does not run migrations for the full application or alter its tables.
 
-- Create leagues with a name, location, skill level, division, and start date.
-- Add fixed doubles teams with two player names.
-- Generate one round robin, with one match for each pair of teams.
-- Save and correct scores, with automatic standings.
-- Keep prototype data in browser local storage.
+The intended URL is https://courtboard-colin-bowers.onrender.com/login/ once the Web Service is created and its deployment succeeds. A free Render Web Service may take time to wake after inactivity.
 
-## Current simplifications
+## Verification
 
-Matches are listed sequentially on a single court. The league start date is informational; the draft does not assign individual match dates or start times. Rosters lock after scheduling. Scores accept unequal whole numbers from 0 to 99 without enforcing a specific pickleball scoring format. Standings use wins and then total points, with alphabetical ordering for equal records.
+Run `python test_server.py` after installing `requirements.txt`. These checks use mocked database connections and do not alter production data. Run `node --check app.js` for JavaScript syntax validation. After deployment, verify login, league creation, scores, standings, persistence after refresh, and sign-out against the live service.
 
-## Ideas for the next version
+## Features and limits
 
-- Weekly sessions, game times, and multiple courts.
-- Organizer accounts and shared player/spectator access.
-- Editing teams and league details.
-- Configurable standings and playoff brackets.
-- A shared database and online deployment.
+- Create leagues and fixed doubles teams.
+- Generate one round robin, one match per pair, on a single court.
+- Save and correct scores; standings update automatically.
+- One shared administrator account, with CSRF-protected writes and a database-backed login throttle.
+- Concurrent edits use revision checks to prevent silent overwrites.
+- No assigned match dates/times, player accounts, or playoffs in this version.
 
-This is a separate reduced-scope prototype of Courtboard. It uses plain HTML, CSS, and JavaScript; the full application uses Django. This folder does not connect to the full app or its database.
+Opening `index.html` directly remains an offline, account-free mode using local storage. Offline data does not automatically move to the hosted database.

@@ -1,4 +1,4 @@
-/* Courtboard initial prototype. No server or external dependencies. */
+/* Courtboard prototype with an authenticated shared workspace when hosted. */
 'use strict';
 
 function makeSchedule(teams) {
@@ -31,19 +31,46 @@ function validScore(a, b) {
 
 if (typeof module !== 'undefined') module.exports = {makeSchedule, standings, validScore};
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined') (async function () {
+  const hosted = document.body.dataset.hosted === 'true';
+  let revision = 0;
+  let saving = false;
   const storageKey = 'courtboard-first-draft-v1';
   let state = {leagues: [], selected: null};
   let storageWarning = '';
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const response = hosted ? await fetch('/api/workspace/') : null;
+    if (response && !response.ok) throw new Error('Workspace could not be loaded.');
+    const payload = response ? await response.json() : null;
+    const saved = hosted ? payload.state : JSON.parse(localStorage.getItem(storageKey));
+    if (hosted) revision = payload.revision;
     if (saved && Array.isArray(saved.leagues) && saved.leagues.every(l => Array.isArray(l.teams) && Array.isArray(l.matches))) state = saved;
-  } catch (_) { storageWarning = 'Saved data could not be loaded. You can still use the prototype in this tab.'; }
+  } catch (_) {
+    if (hosted) { document.querySelector('main').innerHTML = '<section class="panel"><h1>Workspace unavailable</h1><p>Reload this page to try again. Your saved leagues have not been changed.</p></section>'; return; }
+    storageWarning = 'Saved data could not be loaded. You can still use the prototype in this tab.';
+  }
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   const selectedLeague = () => state.leagues.find(l => l.id === state.selected);
   const notice = message => { document.getElementById('notice').textContent = message; };
-  function save() {
+  async function save() {
+    if (hosted) {
+      saving = true;
+      document.querySelector('main').inert = true;
+      try {
+        const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const response = await fetch('/api/workspace/', {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify({revision, state})});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Save failed.');
+        revision = payload.revision;
+      } catch (error) {
+        document.querySelector('main').innerHTML = '<section class="panel"><h1>Changes could not be confirmed</h1><p>' + escapeHtml(error.message) + '</p><p>Reload this page before continuing. The server will show the last saved version.</p></section>';
+      } finally {
+        saving = false;
+        document.querySelector('main').inert = false;
+      }
+      return;
+    }
     try { localStorage.setItem(storageKey, JSON.stringify(state)); }
     catch (_) { notice('Browser storage is unavailable or full. Changes will last only while this tab stays open.'); }
   }
@@ -68,6 +95,7 @@ if (typeof document !== 'undefined') {
   document.getElementById('league-form').elements.date.value = new Date().toLocaleDateString('en-CA');
   document.getElementById('league-form').addEventListener('submit', event => {
     event.preventDefault();
+    if (saving) return;
     const form = event.target, data = new FormData(form), name = data.get('name').trim();
     if (!name) return notice('Enter a league name.');
     const league = {id: id(), name, location: data.get('location').trim(), level: data.get('level'), division: data.get('division'), date: data.get('date'), teams: [], matches: []};
@@ -76,12 +104,14 @@ if (typeof document !== 'undefined') {
     form.elements.name.value = ''; form.elements.location.value = '';
   });
   document.getElementById('league-list').addEventListener('click', event => {
+    if (saving) return;
     const button = event.target.closest('[data-league]');
     if (!button) return;
     state.selected = button.dataset.league; notice(''); save(); render();
   });
   document.getElementById('workspace').addEventListener('submit', event => {
     event.preventDefault();
+    if (saving) return;
     const league = selectedLeague(), form = event.target, data = new FormData(form);
     if (form.id === 'team-form') {
       const name = data.get('name').trim(), one = data.get('one').trim(), two = data.get('two').trim();
@@ -97,6 +127,7 @@ if (typeof document !== 'undefined') {
     save(); render();
   });
   document.getElementById('workspace').addEventListener('click', event => {
+    if (saving) return;
     if (!event.target.closest('#generate')) return;
     const league = selectedLeague();
     if (league.teams.length < 2) return notice('Add at least two teams first.');
@@ -104,6 +135,7 @@ if (typeof document !== 'undefined') {
     notice('Schedule created. All matches use court 1.'); save(); render();
   });
   document.getElementById('load-demo').addEventListener('click', () => {
+    if (saving) return;
     const existing = state.leagues.find(l => l.sample);
     if (existing) { state.selected = existing.id; notice('Opened your existing sample league.'); save(); render(); return; }
     const league = {id: id(), sample: true, name: 'Tuesday Night Doubles', location: 'Community courts', level: 'Intermediate', division: 'Mixed doubles', date: '2027-01-12', teams: [
@@ -119,4 +151,4 @@ if (typeof document !== 'undefined') {
   });
   render();
   if (storageWarning) notice(storageWarning);
-}
+})();
