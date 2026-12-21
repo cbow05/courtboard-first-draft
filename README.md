@@ -8,7 +8,7 @@ The `admin-login` branch adds a Django server with a password-protected administ
 
 Deploy the `render.yaml` Blueprint as a **Web Service**, named `courtboard-colin-bowers`, on Render's free plan. The existing static service cannot run this backend, and changing its display name does not change its original public subdomain.
 
-Set `DATABASE_URL` to the existing Supabase PostgreSQL pooler URL. Strip any `supa`, `workaround`, or `pgbouncer` query parameters before supplying it to psycopg. Set `ADMIN_PASSWORD_HASH` to the output of Django's `make_password` for a newly chosen submission password. `ADMIN_USERNAME` defaults to `colin`; Render generates a separate `SECRET_KEY` automatically. Keep it stable to preserve sessions.
+Set `DATABASE_URL` to the existing Supabase PostgreSQL pooler URL. Strip any `supa`, `workaround`, or `pgbouncer` query parameters before supplying it to psycopg. Enter a newly chosen submission password as the private Render environment variable `ADMIN_PASSWORD`; the server hashes it in memory before verifying logins. An existing Django `ADMIN_PASSWORD_HASH` is also supported and takes precedence if both variables are present. `ADMIN_USERNAME` defaults to `colin`; Render generates a separate `SECRET_KEY` automatically. Keep it stable to preserve sessions. Password changes require a service restart or redeploy.
 
 The start command creates only `courtboard_draft_workspace` and `courtboard_draft_login_limit`. Both tables have row-level security enabled without public API policies. It inserts a synthetic sample league only when the workspace does not already exist. It does not run migrations for the full application or alter its tables.
 

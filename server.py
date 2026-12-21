@@ -3,6 +3,7 @@ import json
 import os
 import re
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 import django
@@ -28,7 +29,8 @@ settings.configure(
 )
 django.setup()
 
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.exceptions import ImproperlyConfigured
 from django.core.wsgi import get_wsgi_application
 from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token, rotate_token
@@ -65,6 +67,17 @@ def authenticated(request):
     return request.session.get('organizer') == os.environ.get('ADMIN_USERNAME', 'colin')
 
 
+@lru_cache(maxsize=1)
+def organizer_password_hash():
+    encoded = os.environ.get('ADMIN_PASSWORD_HASH')
+    if encoded:
+        return encoded
+    password = os.environ.get('ADMIN_PASSWORD')
+    if not password:
+        raise ImproperlyConfigured('Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH in the service environment.')
+    return make_password(password)
+
+
 LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Courtboard | Sign in</title><link rel="stylesheet" href="/style.css"></head><body><header><div class="container header-row"><a class="brand" href="/">Courtboard</a><span>Colin Bowers · League manager</span></div></header><main class="container" style="max-width:480px;padding-top:48px"><section class="panel"><h1>Organizer sign in</h1><p>Manage leagues, teams, schedules, and results.</p>{% if error %}<p role="alert">{{ error }}</p>{% endif %}<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf }}"><label>Username<input name="username" autocomplete="username" required maxlength="80"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label><button>Sign in</button></form></section></main></body></html>'''
 
 
@@ -82,7 +95,7 @@ def login(request):
         if attempts > 100:
             error, status = 'Too many sign-in attempts. Try again in 15 minutes.', 429
         else:
-            correct = check_password(request.POST.get('password', ''), os.environ['ADMIN_PASSWORD_HASH'])
+            correct = check_password(request.POST.get('password', ''), organizer_password_hash())
             if correct and request.POST.get('username') == os.environ.get('ADMIN_USERNAME', 'colin'):
                 request.session.flush()
                 request.session['organizer'] = os.environ.get('ADMIN_USERNAME', 'colin')

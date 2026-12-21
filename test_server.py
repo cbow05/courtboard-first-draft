@@ -8,7 +8,10 @@ from django.test import Client
 os.environ['ADMIN_PASSWORD_HASH'] = make_password('test-organizer-password')
 
 class BackendChecks(unittest.TestCase):
- def setUp(self): self.client=Client(enforce_csrf_checks=True, HTTP_ORIGIN='https://testserver')
+ def setUp(self):
+  server.organizer_password_hash.cache_clear()
+  self.client=Client(enforce_csrf_checks=True, HTTP_ORIGIN='https://testserver')
+ def tearDown(self): server.organizer_password_hash.cache_clear()
  def token(self):
   self.client.get('/login/', secure=True)
   return self.client.cookies['csrftoken'].value
@@ -44,6 +47,23 @@ class BackendChecks(unittest.TestCase):
    connect.return_value.__enter__.return_value.execute.return_value.fetchone.return_value=(101,)
    response=self.client.post('/login/',{'username':'colin','password':'test-organizer-password','csrfmiddlewaretoken':csrf},secure=True)
   self.assertEqual(response.status_code,429)
+ def test_normal_password_configuration(self):
+  with patch.dict(os.environ, {'SECRET_KEY':'test-key', 'ADMIN_USERNAME':'colin', 'ADMIN_PASSWORD':'test-organizer-password'}, clear=True):
+   csrf=self.token()
+   with patch('server.connect') as connect:
+    connect.return_value.__enter__.return_value.execute.return_value.fetchone.return_value=(1,)
+    bad=self.client.post('/login/',{'username':'colin','password':'incorrect','csrfmiddlewaretoken':csrf},secure=True)
+    self.assertEqual(bad.status_code,400)
+    good=self.client.post('/login/',{'username':'colin','password':'test-organizer-password','csrfmiddlewaretoken':csrf},secure=True)
+   self.assertEqual(good.status_code,302)
+ def test_password_hash_takes_precedence(self):
+  with patch.dict(os.environ, {'ADMIN_PASSWORD':'different-password'}):
+   encoded=server.organizer_password_hash()
+   self.assertTrue(server.check_password('test-organizer-password',encoded))
+   self.assertFalse(server.check_password('different-password',encoded))
+ def test_missing_password_configuration_fails_closed(self):
+  with patch.dict(os.environ, {}, clear=True):
+   with self.assertRaises(server.ImproperlyConfigured): server.organizer_password_hash()
 
 if __name__ == '__main__':
  unittest.main()
